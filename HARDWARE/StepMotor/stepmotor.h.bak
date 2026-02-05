@@ -1,0 +1,93 @@
+#ifndef STEPMOTOR_H
+#define STEPMOTOR_H
+
+#include "sys.h"
+#include "timer.h"
+#include "misc.h"
+#include "gpio.h"
+
+
+#define MOTOR_MAX_SPEED   12800-1
+#define MOTOR_STOP_STEPS    400-1
+#define PWM_FREQ    65535//820
+
+#define MOTOR_STOP      0
+#define MOTOR_START     1
+#define MOTOR_RUN       2
+#define MOTOR_SLOW      3
+#define MOTOR_FAST      4
+#define MOTOR_STOPPING  5
+
+
+#define MOTOR_PUSH  0  // ÍÆ½ø
+#define MOTOR_PULL  1  //
+#define MOTOR_RESET 2  // ¹éÁã
+
+
+
+typedef struct  Motor_struct
+{
+    u8 Reset;
+    u8 RunType;
+    u8 Dir;
+    u32 SlewRate;
+    u16 StopStep;
+    u16 StartStep;
+    u16 SlowStep;
+    u16 FastStep;
+    u32 SpeedNow;
+    u32 StepCnt;
+    u32 RunStep;
+    u32 T2Counter;
+};
+
+extern struct Motor_struct Motor;
+
+
+
+/*
+typedef struct 
+{
+    u8 Reset;
+    u8 RunType;
+    u8 Dir;
+    u32 SlewRate;
+    u16 StopStep;
+    u16 StartStep;
+    u16 SlowStep;
+    u16 FastStep;
+    u32 SpeedNow;
+    u32 StepCnt;
+    u32 RunStep;
+    u32 T2Counter;
+}   Motor_struct;
+
+Motor_struct Motor;
+/*
+{
+    0, // Reset
+    MOTOR_STOP, // RunType
+    MOTOR_PUSH, // Dir
+    0, // SlewRate
+    0, // StopStep
+    0, // StartStep
+    0, // SlowStep
+    0, // SlowSpeed
+    0, // SpeedNow
+    0, // StepCnt
+    0, // RunStep
+    0// Motor.T2Counter
+};
+
+//*/
+
+//void TIM3_IRQHandler(void);
+void Start_Motor(u16 start_steps, u32 run_steps, u16 stop_steps);
+void Fast_Motor(u16 fast_speed, u16 fast_step);
+void Slow_Motor(u16 slow_speed, u16 slow_step);
+void Set_Motor_Dir(u8 direction);
+
+
+const u16 MOTOR_STEP_VAL[12803]
+
+#endif

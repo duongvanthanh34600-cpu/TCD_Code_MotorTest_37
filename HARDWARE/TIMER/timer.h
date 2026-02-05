@@ -1,0 +1,17 @@
+#ifndef _TIMER_H
+#define _TIMER_H
+#include "sys.h"
+//////////////////////////////////////////////////////////////////////////////////	 
+ 
+//定时器 驱动代码	   
+//STM32F4工程-库函数版本
+//淘宝店铺：http://mcudev.taobao.com									  
+////////////////////////////////////////////////////////////////////////////////// 	
+
+//#define PWM_VAL TIM3->CCR1 
+
+void TIM3_Int_Init(u16 arr,u16 psc);
+//void TIM3_IRQHandler(void);
+void TIM2_Cont_Init(void);
+
+#endif

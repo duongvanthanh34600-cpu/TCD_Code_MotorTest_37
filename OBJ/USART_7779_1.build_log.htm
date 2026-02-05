@@ -1,0 +1,144 @@
+<html>
+<body>
+<pre>
+<h1>µVision Build Log</h1>
+<h2>Tool Versions:</h2>
+IDE-Version: ¦ÌVision V5.27.1.0
+Copyright (C) 2019 ARM Ltd and ARM Germany GmbH. All rights reserved.
+License Information: 1 xw, 1, LIC=03C6R-KUPZZ-56IQ2-9JP52-4DUAC-BFKJ6
+ 
+Tool Versions:
+Toolchain:       MDK-ARM Plus  Version: 5.18a
+Toolchain Path:  C:\Keil_v5\ARM\ARMCC\Bin
+C Compiler:      Armcc.exe V5.06 update 1 (build 61)
+Assembler:       Armasm.exe V5.06 update 1 (build 61)
+Linker/Locator:  ArmLink.exe V5.06 update 1 (build 61)
+Library Manager: ArmAr.exe V5.06 update 1 (build 61)
+Hex Converter:   FromElf.exe V5.06 update 1 (build 61)
+CPU DLL:         SARMCM3.DLL V5.18a
+Dialog DLL:      DCM.DLL V1.13.6.0
+Target DLL:      STLink\ST-LINKIII-KEIL_SWO.dll V2.0.18.0
+Dialog DLL:      TCM.DLL V1.14.8.0
+ 
+<h2>Project:</h2>
+E:\XINYUN\A_xifuyi\OK\nuozong\POROSITY_OV936_AD7771_7\USER\USART.uvprojx
+Project File Date:  05/14/2022
+
+<h2>Output:</h2>
+*** Using Compiler 'V5.06 update 1 (build 61)', folder: 'C:\Keil_v5\ARM\ARMCC\Bin'
+Rebuild target 'USART'
+compiling led.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\HARDWARE\LED\led.c: 1 warning, 0 errors
+compiling key.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\HARDWARE\KEY\key.c: 1 warning, 0 errors
+compiling timer.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\HARDWARE\TIMER\timer.c: 1 warning, 0 errors
+compiling stm32f4xx_it.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+stm32f4xx_it.c: 1 warning, 0 errors
+compiling delay.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\SYSTEM\delay\delay.c: 1 warning, 0 errors
+compiling system_stm32f4xx.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+system_stm32f4xx.c: 1 warning, 0 errors
+compiling main.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+ad7779.h(148): warning:  #1-D: last line of file ends without a newline
+  #endif // AD7779_H_
+main.c(63): warning:  #1295-D: Deprecated declaration JudgeLiftStatus - give arg types
+  void JudgeLiftStatus();
+main.c(64): warning:  #1295-D: Deprecated declaration LiftInit - give arg types
+  void LiftInit();
+main.c(66): warning:  #1295-D: Deprecated declaration judge_receive - give arg types
+  void judge_receive();
+main.c(224): warning:  #550-D: variable "temp" was set but never used
+      u8 temp;
+main.c(315): warning:  #550-D: variable "fdd" was set but never used
+      float fdd,fdd1, average; 
+main.c(315): warning:  #177-D: variable "fdd1" was declared but never referenced
+      float fdd,fdd1, average; 
+main.c(315): warning:  #177-D: variable "average" was declared but never referenced
+      float fdd,fdd1, average; 
+main.c(431): warning:  #550-D: variable "len" was set but never used
+  	u8 len;	
+main.c(482): warning:  #550-D: variable "temp" was set but never used
+      u8 i, temp;
+main.c(484): warning:  #177-D: variable "times" was declared but never referenced
+      u16 times=0;    
+main.c: 12 warnings, 0 errors
+assembling startup_stm32f40_41xxx.s...
+compiling usart.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\SYSTEM\usart\usart.c(109): warning:  #177-D: variable "i" was declared but never referenced
+  	u8 i;
+..\SYSTEM\usart\usart.c: 2 warnings, 0 errors
+compiling sys.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\SYSTEM\sys\sys.c: 1 warning, 0 errors
+compiling misc.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\misc.c: 1 warning, 0 errors
+compiling stm32f4xx_gpio.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\stm32f4xx_gpio.c: 1 warning, 0 errors
+compiling stm32f4xx_rcc.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\stm32f4xx_rcc.c: 1 warning, 0 errors
+compiling stm32f4xx_syscfg.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\stm32f4xx_syscfg.c: 1 warning, 0 errors
+compiling stm32f4xx_usart.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\stm32f4xx_usart.c: 1 warning, 0 errors
+compiling stm32f4xx_tim.c...
+..\CORE\core_cm4.h(1640): warning:  #223-D: function "__DSB" declared implicitly
+    __DSB();                                                     /* Ensure all outstanding memory accesses included
+..\FWLIB\src\stm32f4xx_tim.c: 1 warning, 0 errors
+linking...
+Program Size: Code=11848 RO-data=1548 RW-data=132 ZI-data=2092  
+FromELF: creating hex file...
+"..\OBJ\USART_7779_1.axf" - 0 Error(s), 27 Warning(s).
+
+<h2>Software Packages used:</h2>
+
+Package Vendor: ARM
+                http://www.keil.com/pack/ARM.CMSIS.4.5.0.pack
+                ARM.CMSIS.4.5.0
+                CMSIS (Cortex Microcontroller Software Interface Standard)
+   * Component: CORE Version: 4.3.0
+
+Package Vendor: Keil
+                http://www.keil.com/pack/Keil.STM32F4xx_DFP.2.15.0.pack
+                Keil.STM32F4xx_DFP.2.15.0
+                STMicroelectronics STM32F4 Series Device Support, Drivers and Examples
+
+<h2>Collection of Component include folders:</h2>
+  .\RTE\_USART
+  C:\Keil_v5\ARM\PACK\ARM\CMSIS\4.5.0\CMSIS\Include
+  C:\Keil_v5\ARM\PACK\Keil\STM32F4xx_DFP\2.15.0\Drivers\CMSIS\Device\ST\STM32F4xx\Include
+
+<h2>Collection of Component Files used:</h2>
+
+   * Component: ARM::CMSIS:CORE:4.3.0
+Build Time Elapsed:  00:00:04
+</pre>
+</body>
+</html>

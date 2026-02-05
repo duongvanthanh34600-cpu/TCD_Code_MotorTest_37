@@ -1,0 +1,47 @@
+#ifndef STEPMOTORSTRUCT_H
+#define STEPMOTORSTRUCT_H
+
+#define MOTOR_STOP      0
+#define MOTOR_START     1
+#define MOTOR_RUN       2
+#define MOTOR_SLOW      3
+#define MOTOR_FAST      4
+#define MOTOR_STOPPING  5
+
+
+#define MOTOR_PUSH  0  // ÍÆ½ø
+#define MOTOR_PULL  1  //
+#define MOTOR_RESET 2  // ¹éÁã
+
+struct  Motor
+{
+    u8 Reset;
+    u8 RunType;
+    u8 Dir;
+    u32 SlewRate;
+    u16 StopStep;
+    u16 StartStep;
+    u16 SlowStep;
+    u16 FastStep;
+    u32 SpeedNow;
+    u32 StepCnt;
+    u32 RunStep;
+    u32 T2Counter;
+}   Motor =
+{
+    0, // Reset
+    MOTOR_STOP, // RunType
+    MOTOR_PUSH, // Dir
+    0, // SlewRate
+    0, // StopStep
+    0, // StartStep
+    0, // SlowStep
+    0, // SlowSpeed
+    0, // SpeedNow
+    0, // StepCnt
+    0, // RunStep
+    0// Motor.T2Counter
+};
+
+
+#endif

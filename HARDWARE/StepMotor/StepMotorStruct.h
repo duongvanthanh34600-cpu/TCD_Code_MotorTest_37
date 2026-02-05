@@ -1,0 +1,7 @@
+#ifndef STEPMOTORSTRUCT_H
+#define STEPMOTORSTRUCT_H
+
+
+
+
+#endif

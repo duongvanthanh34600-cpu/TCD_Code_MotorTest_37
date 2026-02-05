@@ -1,0 +1,865 @@
+#include "sys.h"
+#include "usart.h"
+#include "gpio.h"
+#include "led.h"
+#include "key.h"
+#include "stdlib.h"
+#include "timer.h"
+#include "spi.h"
+#include "ADS1220.h"
+#include "MAX31856.h"
+#include "TMP117.h"
+#include "ADS8689.h"
+#include "DAC80501.h"
+#include "24cxx.h"
+#include "adc.h"
+#include "stm32f4xx_it.h"
+#include "main.h"
+#include "stepmotor.h"
+
+
+// x = 0x16;
+// myprintf("%08X", x);
+// 00000016
+
+
+void scan_rxbuf(u8 *rx_buff)
+{
+    u8 i,j,k;
+    
+}
+
+
+
+int main(void)
+{
+    u32 temp32 = 0, cnt2_val;
+    volatile u16 p_u16, p_temp;
+    u16  temp, temp1;
+    u16 x86_cmd, x86_end;
+    
+    u16 x86_motor_start_step=0, x86_motor_stop_step=0;
+    u32 x86_motor_mid_step=0;
+    u16 x86_ee_cfg[2];
+    u32 x86_motor_cmd[3];
+    u32 x86_presure;
+    u8 temp_u8;
+    u8 i,j;
+    u8 slowed = 0, fasted = 0;
+    u8 uart_rx[UART_BUF_LEN_INT];
+    u8 x86_frame_err;
+    u8 motor_press_220N = 0;
+
+    u8 measurement=0;
+
+    volatile unsigned short ADS8689_val;
+
+    volatile int MAX31856_val1, MAX31856_val2;
+    volatile short adc_val, TMP117_val;
+    volatile unsigned char ADS1220_val0[3], ADS1220_val1[3], ADS1220_val2[3];
+
+    volatile float val_ADS8689, temp_ti, temp_max1, temp_max2;
+
+    mcu_init();
+    //
+    //        Set_Motor_Dir(MOTOR_PULL);
+    i=0;
+    while (1)
+    {
+        if (USART_RX_STA ==1)
+        {
+            USART_RX_STA = 0;
+            x86_frame_err = 0;
+            uart_rx[1] = USART_RX_BUF[USART_RX_RD];
+            USART_RX_RD++;
+            uart_rx[0] = USART_RX_BUF[USART_RX_RD];
+            USART_RX_RD++;
+            x86_cmd = *((u16 *)uart_rx);
+            switch (x86_cmd)
+            {
+                case 0x5352:  // SR
+                {
+                    uart_rx[3] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    uart_rx[2] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    x86_end = *((u16 *)(&uart_rx[2]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        myprintf("OK\r\n");
+                        while (USART_TX_WR != USART_TX_RD);
+                        Delay_time(65000);
+                        SCB->AIRCR=SCB_RESET_VALUE;
+                    }
+                }
+                break;
+                case 0x4D52: // MR
+                {
+                    uart_rx[3] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    uart_rx[2] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    x86_end = *((u16 *)(&uart_rx[2]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        myprintf("OK\r\n");
+                        if (LOCAL1==1)
+                        {
+                            Set_Motor_Dir(MOTOR_RESET);
+                            Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);
+                        }
+                    }
+                }
+                break;
+                case 0x4D50: // MP
+                {
+                    uart_rx[3] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    uart_rx[2] = USART_RX_BUF[USART_RX_RD];
+                    USART_RX_RD++;
+                    x86_end = *((u16 *)(&uart_rx[2]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        if (LOCAL1==0)
+                        {
+                            Set_Motor_Dir(MOTOR_PUSH);
+                            Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);
+                        }
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x4D3C: // M<
+                {
+                    uart_rx[20] = USART_RX_BUF[USART_RX_RD+0x13];
+                    uart_rx[21] = USART_RX_BUF[USART_RX_RD+0x12];
+                    x86_end = *((u16 *)(&uart_rx[20]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        x86_motor_cmd[0]=0;
+                        x86_motor_cmd[1]=0;
+                        x86_motor_cmd[2]=0;
+                        j=0;
+                        for (i=2;i<20;i++)
+                        {
+                            if (USART_RX_BUF[USART_RX_RD] == ',')
+                            {
+                                USART_RX_RD++;
+                                j++;
+                                if (j==3)
+                                {
+                                    USART_RX_RD++;
+                                    break;
+                                }
+                            }
+                            else
+                            {
+                                temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                                USART_RX_RD++;
+                                if (temp_u8 == 0xFF)
+                                {
+                                    x86_frame_err++;
+                                    break;
+                                }
+                                x86_motor_cmd[j] <<= 4;
+                                x86_motor_cmd[j] |= temp_u8;
+                            }
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        Set_Motor_Dir(MOTOR_PULL);
+                        Start_Motor(x86_motor_start_step, x86_motor_stop_step, x86_motor_mid_step);
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x4D3E: // M>
+                {
+                    uart_rx[20] = USART_RX_BUF[USART_RX_RD+0x13];
+                    uart_rx[21] = USART_RX_BUF[USART_RX_RD+0x12];
+                    x86_end = *((u16 *)(&uart_rx[20]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        x86_motor_cmd[0]=0;
+                        x86_motor_cmd[1]=0;
+                        x86_motor_cmd[2]=0;
+                        j=0;
+                        for (i=2;i<20;i++)
+                        {
+                            if (USART_RX_BUF[USART_RX_RD] == ',')
+                            {
+                                USART_RX_RD++;
+                                j++;
+                                if (j==3)
+                                {
+                                    USART_RX_RD++;
+                                    break;
+                                }
+                            }
+                            else
+                            {
+                                temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                                USART_RX_RD++;
+                                if (temp_u8 == 0xFF)
+                                {
+                                    x86_frame_err++;
+                                    break;
+                                }
+                                x86_motor_cmd[j] <<= 4;
+                                x86_motor_cmd[j] |= temp_u8;
+                            }
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        Set_Motor_Dir(MOTOR_PUSH);
+                        Start_Motor(x86_motor_start_step, x86_motor_stop_step, x86_motor_mid_step);
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x5053: // PS
+                {
+                    uart_rx[6] = USART_RX_BUF[USART_RX_RD+5];
+                    uart_rx[7] = USART_RX_BUF[USART_RX_RD+4];
+                    x86_end = *((u16 *)(&uart_rx[6]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        x86_presure=0;
+                        for (i=2;i<6;i++)
+                        {
+                            temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp_u8 == 0xFF)
+                            {
+                                x86_frame_err++;
+                                break;
+                            }
+                            x86_presure <<= 4;
+                            x86_presure |= temp_u8;
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        DAC80501_WR(DAC_MASS_FLOW,(x86_presure & 0xFFFF));
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x4753: // GS
+                {
+                    uart_rx[4] = USART_RX_BUF[USART_RX_RD+3];
+                    uart_rx[5] = USART_RX_BUF[USART_RX_RD+2];
+                    x86_end = *((u16 *)(&uart_rx[4]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        temp=0;
+                        for (i=2;i<4;i++)
+                        {
+                            temp1 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp1 == 0xFF)
+                            {
+                                x86_frame_err++;
+                                break;
+                            }
+                            temp <<= 4;
+                            temp |= temp1;
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        if (temp)
+                        {
+                            RELAY4 = 1;
+                        }
+                        else
+                        {
+                            RELAY4 = 0;
+                        }
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x5757: // WW
+                {
+                    uart_rx[9] = USART_RX_BUF[USART_RX_RD+8];
+                    uart_rx[10] = USART_RX_BUF[USART_RX_RD+7];
+                    x86_end = *((u16 *)(&uart_rx[9]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        x86_ee_cfg[0]=0;
+                        x86_ee_cfg[1]=0;
+                        j=0;
+                        for (i=2;i<9;i++)
+                        {
+                            if (USART_RX_BUF[USART_RX_RD] == ',')
+                            {
+                                USART_RX_RD++;
+                                j++;
+                                if (j==2)
+                                {
+                                    USART_RX_RD++;
+                                    break;
+                                }
+                            }
+                            else
+                            {
+                                temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                                USART_RX_RD++;
+                                if (temp_u8 == 0xFF)
+                                {
+                                    x86_frame_err++;
+                                    break;
+                                }
+                                x86_ee_cfg[j] <<= 4;
+                                x86_ee_cfg[j] |= temp_u8;
+                            }
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        AT24CXX_WriteOneByte((x86_ee_cfg[0] &0x7FF), (x86_ee_cfg[1]&0xFF));
+                        myprintf("OK\r\n");
+                    }
+                }
+                break;
+                case 0x5252: // RR
+                {
+                    uart_rx[6] = USART_RX_BUF[USART_RX_RD+5];
+                    uart_rx[7] = USART_RX_BUF[USART_RX_RD+4];
+                    x86_end = *((u16 *)(&uart_rx[6]));
+                    if (x86_end == 0x0D0A)
+                    {
+                        x86_ee_cfg[0]=0;
+                        for (i=2;i<6;i++)
+                        {
+                            temp1 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp1 == 0xFF)
+                            {
+                                x86_frame_err++;
+                                break;
+                            }
+                            x86_ee_cfg[0] <<= 4;
+                            x86_ee_cfg[0] |= temp1;
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        USART_RX_RD++;
+                        temp=AT24CXX_ReadOneByte(x86_ee_cfg[0]&0x7FF);
+                        myprintf("RR%02X\r\n", temp);
+                    }
+                }
+                break;
+                default:
+                {
+                    USART_RX_RD = USART_RX_WR;
+                }
+                break;
+            }
+            
+            for (i=2;USART_RX_RD!=USART_RX_WR;i++)
+            {
+                if (USART_RX_BUF[USART_RX_RD])
+                uart_rx[i] = USART_RX_BUF[USART_RX_RD];
+                USART_RX_RD++;
+            }
+        }
+        
+        {
+            if (ADC_DRDY==0)
+            {
+                ADS1220_read(0,ADS1220_val0);
+                ADS1220_read(1,ADS1220_val1);
+                ADS1220_read(2,ADS1220_val2);
+                //myprintf("%X, ", ADS1220_val0[0]*65536+ADS1220_val0[1]*256+ADS1220_val0[2]);//
+                //myprintf("%X, ", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);//
+                /*
+                if (slowed==0)
+                {
+                    if (TIM2->CNT > 64000)
+                    {
+                        Slow_Motor(6400, 1024);
+                        slowed = 1;
+                    }
+                }
+
+                if (fasted==0)
+                {
+                    if (TIM2->CNT > 128000)
+                    {
+                        Fast_Motor(MOTOR_MAX_SPEED, 1024);
+                        fasted = 1;
+                    }
+                }*/
+
+
+                if ((temp32&0x1FF)==0x1FF)
+                {
+                    if ((LOCAL1==0))
+                    {
+                        if (Motor.RunType==MOTOR_STOP)
+                        {
+                            TIM2->CNT = 0;
+                            Set_Motor_Dir(MOTOR_PUSH);
+                            Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);//(MOTOR_MAX_SPEED/4); 0x116C00
+                            myprintf("Total Step = %X, ", 0xFFFFFFFF);
+                        }
+                    }
+                }
+
+                temp32++;
+
+                if (PWM_DIR == MOTOR_PUSH)
+                {
+                    //if (motor_stopping==0)
+                    switch (Motor.RunType)
+                    {
+                        case MOTOR_RUN:
+                        {
+                            if (motor_press_220N)
+                            {
+                                //temp = ADS1220_val2[0]*256+ADS1220_val2[1]+0x8000;
+                                temp = *((u16 *)ADS1220_val2)+0x8000;
+                                if (temp > (0x0400+0x8000))
+                                //if (TIM2->CNT > 0x118000)
+                                {
+                                    cnt2_val=TIM2->CNT;
+                                    Stop_Motor();
+                                    //motor_stopping=2;
+                                    myprintf("%X, ", cnt2_val);
+                                    myprintf("ADC Sample Num. = %X, ", temp32);
+                                    //myprintf("Trig Pressure = %X, ", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);
+                                    myprintf("Trig Pressure = %X, ", *((u32 *)ADS1220_val2));
+                                }
+                            }
+                            break;
+                        }
+                        case MOTOR_STOP:
+                        {
+                            if (motor_press_220N)
+                            {
+                                if (measurement == 0)
+                                {
+                                    if (Motor.T2Counter>0)
+                                    {
+                                        myprintf("Motor Step = %X, ", Motor.T2Counter);
+                                        temp32=0;
+                                        myprintf("Stable Pressure = ");
+                                        while(ADC_DRDY);
+                                        ADS1220_read_and_cfg_all(ADS1220_DR_20);
+                                        measurement = 1;
+                                    }
+                                }
+                                else
+                                {
+                                    if ((temp32>0x06F)&&(temp32<0x07F))//(Motor.T2Counter>0)
+                                    {
+                                        //myprintf("%X, ", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);
+                                        myprintf("Trig Pressure = %X, ", *((u32 *)ADS1220_val2));
+                                    }
+                                    else if (temp32==0x07F)
+                                    {
+                                        //myprintf("%X\r\n", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);
+                                        myprintf("Trig Pressure = %X, ", *((u32 *)ADS1220_val2));
+                                        while(ADC_DRDY);
+                                        ADS1220_read_and_cfg_all(ADS1220_DR_1K);
+                                        Set_Motor_Dir(MOTOR_RESET);//MOTOR_RESET
+                                        Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);
+                                        temp32=0;
+                                        measurement = 0;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                        default:
+                        {
+                            break;
+                        }
+                    }
+                }
+                //myprintf("%X\r\n", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);
+            }
+        }//*/
+    }
+}
+
+
+
+
+void mcu_init(void)
+{
+     Stm32_Clock_Init(84,4,2,4);
+
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);//设置系统中断优先级分组2
+
+
+    LED_Init();                                    //初始化与LED连接的硬件接口
+    GPIO_Configuration();
+    EXTIX_Init();
+    PWM_EN = 1;
+
+    USART_TX_WR = 0;
+    USART_TX_RD = 0;
+    USART_RX_WR = 0;
+    USART_RX_RD = 0;
+    USART_RX_STA = 0;
+
+    uart_init(921600);        //串口初始化波特率为
+    IIC_Init();
+    SPI2_Init();
+    //SPI2_SetSpeed(SPI_BaudRatePrescaler_16);
+    SPI3_Init();
+    SPI3_SetSpeed(1);
+    SPI4_Init();
+    //SPI4_SetSpeed(SPI_BaudRatePrescaler_16);
+    Adc_Init();
+    myprintf("\r\n");
+    myprintf("Test Begin\r\n\r\n");
+		ADS1220_init_all(ADS1220_DR_1K); //ADS1220_DR_1K  ADS1220_DR_20
+    DAC80501_Reset(0x08000);
+    ADS8689_Init();
+    MAX31856_init();
+    TMP117_init(0x48);
+    Delay_time(65000);
+    Delay_time(65000);
+    PWM_EN = 0;
+    Delay_time(65000);
+
+    TIM3_Int_Init(PWM_FREQ,0);
+    TIM2_Cont_Init();
+    DAC80501_WR(DAC_MASS_FLOW,0x7FFF);
+    //*
+    if (LOCAL1==1)
+    {
+        Set_Motor_Dir(MOTOR_RESET);//MOTOR_RESET  MOTOR_PULL MOTOR_PUSH
+        Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);
+    }
+    else
+    {
+        //Motor.Reset=2;
+        Motor.RunType = MOTOR_STOP;
+    }//*/
+    while(ADC_DRDY);
+    Delay_time(18000);
+}
+
+u8 hex2bin(u8 hex_in)
+{
+    u8 temp;
+    switch (hex_in)
+    {
+        case '0':
+            return 0x00;
+        break;
+        case '1':
+            return 0x01;
+        break;
+        case '2':
+            return 0x02;
+        break;
+        case '3':
+            return 0x03;
+        break;
+        case '4':
+            return 0x04;
+        break;
+        case '5':
+            return 0x05;
+        break;
+        case '6':
+            return 0x06;
+        break;
+        case '7':
+            return 0x07;
+        break;
+        case '8':
+            return 0x08;
+        break;
+        case '9':
+            return 0x09;
+        break;
+        case 'A':
+            return 0x0A;
+        break;
+        case 'B':
+            return 0x0B;
+        break;
+        case 'C':
+            return 0x0C;
+        break;
+        case 'D':
+            return 0x0D;
+        break;
+        case 'E':
+            return 0x0E;
+        break;
+        case 'F':
+            return 0x0F;
+        break;
+        default:
+            return 0xFF;
+        break;
+    }
+}
+
+
+                        /*
+                        for (i=2;i<6;i++)
+                        {
+                            temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp_u8 == 0xFF)
+                            {
+                                x86_frame_err++;
+                            }
+                            x86_motor_start_step <<= 4;
+                            x86_motor_start_step |= temp_u8;
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        if (USART_RX_BUF[USART_RX_RD] != ',')
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        for (i=7;i<15;i++)
+                        {
+                            temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp_u8 == 0xFF)
+                            {
+                                x86_frame_err++;
+                            }
+                            x86_motor_mid_step <<= 4;
+                            x86_motor_mid_step |= temp_u8;
+                        }
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        if (USART_RX_BUF[USART_RX_RD] != ',')
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }
+                        USART_RX_RD++;
+                        for (i=16;i<20;i++)
+                        {
+                            temp_u8 = hex2bin(USART_RX_BUF[USART_RX_RD]);
+                            USART_RX_RD++;
+                            if (temp_u8 == 0xFF)
+                            {
+                                x86_frame_err++;
+                            }
+                            x86_motor_stop_step <<= 4;
+                            x86_motor_stop_step |= temp_u8;
+                        }
+                        
+                        if (x86_frame_err)
+                        {
+                            USART_RX_RD = USART_RX_WR;
+                            break;
+                        }*/
+                      
+                      
+        /*
+        if (USART_RX_STA ==1)
+        {
+            USART_RX_STA = 0;
+            //j=USART_RX_WR-1;
+            for (i=0;USART_RX_RD!=USART_RX_WR;i++)
+            {
+                uart_rx[i&(UART_BUF_LEN_INT-1)] = USART_RX_BUF[USART_RX_RD];
+                USART_RX_RD++;
+            }
+            
+            switch (i)
+            {
+                case 4:
+                {
+                    //cmd2B[0] = uart_rx[0];
+                    //cmd2B[1] = uart_rx[1];
+                    //frame_end[0] = uart_rx[2];
+                    //frame_end[1] = uart_rx[3];
+                    //cmd_int = *((u16 *)cmd2B);
+                    //frame_DA = *((u16 *)frame_end);
+                    cmd_int  = *((u16 *)uart_rx);
+                    frame_DA = *((u16 *)uart_rx[2]);
+                    if ((frame_DA == 0x0A0D))
+                    {
+                        switch (cmd_int)
+                        {
+                            case 0x5352:
+                            {
+                                {
+                                    myprintf("OK\r\n");
+                                    while (USART_TX_WR != USART_TX_RD);
+                                    SCB->AIRCR=SCB_RESET_VALUE;
+                                }
+                                break;
+                            }
+                            case 'MR':
+                            {
+                                {
+                                    if (LOCAL1==1)
+                                    {
+                                        Set_Motor_Dir(MOTOR_RESET);
+                                        Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);
+                                    }
+                                    myprintf("OK\r\n");
+                                }
+                                break;
+                            }
+                            case 'MP':
+                            {
+                                {
+                                    motor_press_220N = 1;
+                                    Set_Motor_Dir(MOTOR_PUSH);
+                                    Start_Motor(MOTOR_MAX_SPEED, 0xFFFFFFFF, 400);//(MOTOR_MAX_SPEED/4); 0x116C00
+                                    myprintf("OK\r\n");
+                                }
+                                break;
+                            }
+                            default:
+                                break;
+                        }
+                    }
+                    break;
+                }
+                case 6:
+                {
+                    cmd_int  = *((u16 *)uart_rx);
+                    frame_DA = *((u16 *)uart_rx[4]);
+                    if ((frame_DA == 0x0D0A))
+                    {
+                        switch (cmd_int)
+                        {
+                            case 'GS':
+                            {
+                                
+                                break;
+                            }
+                        }
+                    }
+                    break;
+                }
+                case 12:
+                {
+                    
+                    break;
+                }
+            }
+        }
+        /*
+        if (ADC_DRDY==0)
+        {
+            ADS1220_read(0,ADS1220_val0);
+            ADS1220_read(1,ADS1220_val1);
+            ADS1220_read(2,ADS1220_val2);
+            //myprintf("%X, ", ADS1220_val0[0]*65536+ADS1220_val0[1]*256+ADS1220_val0[2]);//
+            //myprintf("%X, ", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]+0x800000);//
+            temp32+= ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2];//+0x800000;
+            if (i==20)
+            {
+                myprintf("%X\r\n", temp32/20);
+                i=0;
+                temp32=0;
+            }
+						//scanf("%c", uart_rx);
+            //else if ((i&0xFF)==0xFF)
+            //{
+            //	  myprintf("\r\n");
+            //}
+            i++;
+        }//*/
+        //DAC80501_WR(0,i);
+        //DAC80501_WR(DAC_MASS_FLOW,0xFFF);
+        //DAC80501_WR(2,i);//*
+        //ADS8689_val = ADS8689_Analog_Read();
+        //val_ADS8689 = ADS8689_val*ADS8689_CF;
+        //TMP117_val=TMP117_Read(0x48);
+        //temp_ti = TMP117_val*temp_CTI;
+        //MAX31856_val1 = MAX31856_rdtemp(0);
+        //temp_max1 = MAX31856_val1*temp_CMAX;
+        //MAX31856_val2 = MAX31856_rdtemp(1);
+        //temp_max2 = MAX31856_val2*temp_CMAX;
+        /*
+        if (TIM2->CNT==0xDD000)
+        {
+            if (Dir == MOTOR_PUSH)
+                Stop_Motor();
+            //motor_stopping=1;
+        }
+        else
+        {
+            if (Motor.T2Counter>0)// (motor_stopping)
+            {
+                myprintf("Motor Step = %X, ", Motor.T2Counter);
+                temp=0;
+                Motor.T2Counter = 0;
+                myprintf("Stable Pressure = ");
+                while(ADC_DRDY);
+                ADS1220_read_and_cfg_all(ADS1220_DR_20);
+
+                for (temp=0;temp<0x80;)
+                {
+                    if (ADC_DRDY==0)
+                    {
+                        ADS1220_read(0,ADS1220_val0);
+                        ADS1220_read(1,ADS1220_val1);
+                        ADS1220_read(2,ADS1220_val2);
+                        if ((i>0x06E)&&(i<0x07F))//(Motor.T2Counter>0)
+                        {
+                            myprintf("%X, ", ADS1220_val2[0]*65536+ADS1220_val2[1]*256+ADS1220_val2[2]);
+                        }
+                        temp++;
+                    }
+                }
+                while(ADC_DRDY);
+                ADS1220_read_and_cfg_all(ADS1220_DR_1K);
+                Set_Motor_Dir(MOTOR_RESET);//MOTOR_RESET
+                Start_Motor(MOTOR_MAX_SPEED);
+                myprintf("\r\n");
+            }
+
+            if (Reset == 2)
+            {
+                Set_Motor_Dir(MOTOR_PUSH);
+                Start_Motor(MOTOR_MAX_SPEED);
+            }
+        }
+        //*/
+        //*

@@ -1,0 +1,263 @@
+#include "motor.h"
+#include "delay.h"
+#include "main.h"
+
+//定时器3中断服务函数
+void TIM3_IRQHandler(void)
+{
+    u32 tim2cnt;
+    u16 temp1;
+
+    //temp1 = ((u16 *)&temp32)[1];
+
+    if(TIM3->SR&0X0002)//
+    {
+        switch (Motor.RunType)
+        {
+            case MOTOR_START:
+            {
+                if (Motor.StepCnt < Motor.StartStep)
+                {
+                	  TIM3->ARR  = MOTOR_STEP_VAL[Motor.StepCnt]-1;            //设定计数器自动重装值
+                	  TIM3->CCR1 = MOTOR_STEP_VAL[Motor.StepCnt]>>1;
+                	  Motor.StepCnt++;
+                }
+                else
+                {
+                    Motor.RunType = MOTOR_RUN;
+                    Motor.T2Counter = TIM2->CNT;
+                    Motor.StepCnt = 0;
+                }
+                break;
+            }
+            case MOTOR_STOPPING:
+            {
+                if (Motor.StopStep > 0)
+                {
+                    Motor.StopStep--;
+                    Motor.SpeedNow -= Motor.SlewRate;
+                    tim2cnt = Motor.SpeedNow+0x8000;
+                    temp1 = ((u16 *)&tim2cnt)[1];
+                    TIM3->ARR  = MOTOR_STEP_VAL[temp1]-1;            //设定计数器自动重装值
+                    TIM3->CCR1 = MOTOR_STEP_VAL[temp1]>>1;
+                }
+                else
+                {
+                    TIM3->CR1&= ~(1<<0);
+                    NVIC->ICER[((uint32_t)(TIM3_IRQn) >> 5)] = (1 << ((uint32_t)(TIM3_IRQn) & 0x1F));
+                    Motor.T2Counter = TIM2->CNT;
+                    Motor.SpeedNow = 0;
+                    Motor.RunType  = MOTOR_STOP;
+                }
+                break;
+            }
+            case MOTOR_STOP:
+            {
+                break;
+            }
+            case MOTOR_SLOW:
+            {
+                if (Motor.SlowStep > 0)
+                {
+                    Motor.SlowStep--;
+                    Motor.SpeedNow -= Motor.SlewRate;
+                    tim2cnt = Motor.SpeedNow+0x8000;
+                    temp1 = ((u16 *)&tim2cnt)[1];
+                    TIM3->ARR  = MOTOR_STEP_VAL[temp1]-1;            //设定计数器自动重装值
+                    TIM3->CCR1 = MOTOR_STEP_VAL[temp1]>>1;
+                }
+                else
+                {
+                    Motor.StartStep = ((u16 *)&Motor.SpeedNow)[1];
+                    Motor.RunType = MOTOR_RUN;
+                }
+                break;
+           }
+           case MOTOR_FAST:
+           {
+               if (Motor.FastStep > 0)
+                {
+                    Motor.FastStep--;
+                    Motor.SpeedNow += Motor.SlewRate;
+                    tim2cnt = Motor.SpeedNow+0x8000;
+                    temp1 = ((u16 *)&tim2cnt)[1];
+                    TIM3->ARR  = MOTOR_STEP_VAL[temp1]-1;            //设定计数器自动重装值
+                    TIM3->CCR1 = MOTOR_STEP_VAL[temp1]>>1;
+                }
+                else
+                {
+                    Motor.StartStep = ((u16 *)&Motor.SpeedNow)[1];
+                    Motor.RunType = MOTOR_RUN;
+                }
+                break;
+           }
+           case MOTOR_RUN:
+           {
+                Motor.StepCnt++;
+                if (Motor.StepCnt == Motor.RunStep)
+                {
+                    Stop_Motor();
+                    //Motor.RunType = ;
+                }
+                break;
+            }
+            default:
+            {
+                break;
+            }
+        }
+    }
+    TIM3->SR&=~(1<<1);//
+}
+
+
+// Start Motor
+// start_steps: start steps, as Max speed Setup
+// run_steps: 
+void Start_Motor(u16 start_steps, u32 run_steps, u16 stop_steps)
+{
+    switch (Motor.Dir)
+    {
+        case MOTOR_PUSH:
+        {
+            if (start_steps > MOTOR_MAX_SPEED)
+            {
+                Motor.StartStep = MOTOR_MAX_SPEED;
+            }
+            else// if (start_steps > Motor.StartStep)
+            {
+                Motor.StartStep = start_steps;
+            }
+            Motor.RunType  = MOTOR_START;
+            Motor.RunStep  = run_steps;
+            Motor.SlewRate = 0x10000*Motor.StartStep / stop_steps;
+            Motor.StopStep = stop_steps;
+            Motor.T2Counter = TIM2->CNT;
+            Motor.StepCnt = 0;
+            NVIC_EnableIRQ(TIM3_IRQn);
+            TIM3->CR1|=1<<0;
+            break;
+        }
+        case MOTOR_PULL:
+        {
+            if (LOCAL1==1)
+            {
+                if (start_steps > MOTOR_MAX_SPEED)
+                {
+                    Motor.StartStep = MOTOR_MAX_SPEED;
+                }
+                else// if (start_steps > Motor.StartStep)
+                {
+                    Motor.StartStep = start_steps;
+                }
+                Motor.RunType  = MOTOR_START;
+                Motor.RunStep  = run_steps;
+                Motor.SlewRate = 0x10000*Motor.StartStep / stop_steps;
+                Motor.SpeedNow = 0x10000*Motor.StartStep;
+                Motor.StopStep = stop_steps;
+                Motor.T2Counter = TIM2->CNT;
+                Motor.StepCnt = 0;
+                NVIC_EnableIRQ(TIM3_IRQn);
+                TIM3->CR1|=1<<0;
+            }
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
+}
+
+
+
+void Fast_Motor(u16 fast_speed, u16 fast_step)
+{
+    if (fast_speed > Motor.StartStep)
+    {
+        Motor.FastStep = fast_step;
+        Motor.SlewRate = 0x10000*(fast_speed - Motor.StartStep) / Motor.FastStep;
+        Motor.SpeedNow = 0x10000*Motor.StartStep;
+        Motor.RunType  = MOTOR_FAST;
+    }
+}
+
+
+void Slow_Motor(u16 slow_speed, u16 slow_step)
+{
+    if (slow_speed < Motor.StartStep)
+    {
+        Motor.SlowStep = slow_step;
+        Motor.SlewRate = 0x10000*(Motor.StartStep - slow_speed) / Motor.SlowStep;
+        Motor.SpeedNow = 0x10000*Motor.StartStep;
+        Motor.RunType  = MOTOR_SLOW;
+    }
+}
+
+
+
+//#define MOTOR_PUSH  0  // 推进
+//#define MOTOR_PULL  1  // 归零
+void Set_Motor_Dir(u8 direction)
+{
+    switch (direction)
+    {
+        case MOTOR_PUSH:
+        {
+            PWM_DIR = MOTOR_PUSH;
+            TIM2->CR1 &= ~(1<<4); //0: Counter used as upcounter
+            Ex_NVIC_Dis(GPIO_D,10,FTIR);
+            Motor.Dir = MOTOR_PUSH;
+            break;
+        }
+        case MOTOR_PULL:
+        {
+            PWM_DIR = MOTOR_PULL;
+            TIM2->CR1 |= 1<<4; //1: Counter used as downcounter
+            Ex_NVIC_Config(GPIO_D,10,FTIR);
+            Motor.Dir = MOTOR_PULL;
+            break;
+        }
+        case MOTOR_RESET:
+        {
+            PWM_DIR = MOTOR_PULL;
+            TIM2->CNT = 0;
+            TIM2->CR1 &= ~(1<<4); //0: Counter used as upcounter
+            Ex_NVIC_Config(GPIO_D,10,FTIR);
+            Motor.Dir = MOTOR_PULL;
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
+}
+
+void EXTI1_IRQHandler(void)
+{
+    EXTI->PR   = 1<<1;
+    TIM3->CR1 &= ~(1<<0);
+    TIM2->CNT  = 0;
+    Motor.RunType  = MOTOR_STOP;
+    Motor.StartStep = 0;
+}
+
+
+// Top Level Limited
+
+void EXTI15_10_IRQHandler(void)
+{
+    EXTI->PR = 1<<10;
+    if (PWM_DIR == MOTOR_PULL)
+    {
+        Stop_Motor();
+        //TIM3->CR1 &= ~(1<<0);
+        //TIM2->CNT = 0;
+        //motor_stopping=1;
+        //Motor.Reset = 1;
+        Motor.RunType  = MOTOR_STOPPING;
+        Motor.StartStep = 0;
+    }
+}
+
